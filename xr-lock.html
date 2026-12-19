@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VR Hand OS</title>
+
+  <!-- MediaPipe Hands (Zero API key) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --bg: #08080a;
+      --card: #121216;
+      --red: #e62e2e;
+      --red-glow: rgba(230, 46, 46, 0.35);
+      --gold: #f5b942;
+      --gold-dim: rgba(245, 185, 66, 0.25);
+      --green: #2ee66b;
+      --text: #f5f5f7;
+      --muted: #a4a4b2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    /* HOME SCREEN */
+    #home-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      background: radial-gradient(circle at top, #1f0a0a 0%, var(--bg) 60%);
+      z-index: 30;
+    }
+
+    .logo-ring {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #2a0c0c, #121216);
+      border: 1.5px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      box-shadow: 0 0 28px rgba(245, 185, 66, 0.18);
+    }
+
+    .logo-ring svg {
+      width: 36px;
+      height: 36px;
+      stroke: var(--gold);
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      letter-spacing: 0.08em;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 28px;
+      text-align: center;
+    }
+
+    .btn-stack {
+      width: 100%;
+      max-width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: 14px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #d92323, #9e1414);
+      color: #fff;
+      border: 1px solid #ff4f4f;
+      box-shadow: 0 8px 24px var(--red-glow);
+    }
+
+    .btn-temp {
+      background: var(--card);
+      color: var(--gold);
+      border: 1.5px solid var(--gold-dim);
+    }
+
+    .btn-apps {
+      background: #171411;
+      color: #fff;
+      border: 1.5px solid var(--gold);
+    }
+
+    .error-msg {
+      margin-top: 14px;
+      font-size: 0.82rem;
+      color: #ff6b6b;
+      text-align: center;
+      min-height: 18px;
+    }
+
+    /* ADD APPS MODAL */
+    #apps-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 5, 8, 0.95);
+      backdrop-filter: blur(10px);
+      z-index: 45;
+      display: none;
+      flex-direction: column;
+      padding: 20px;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    #apps-modal.active { display: flex; }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--gold-dim);
+      padding-bottom: 10px;
+    }
+
+    .modal-head h2 { font-size: 1.1rem; color: var(--gold); }
+
+    .close-modal {
+      background: #1c1c24;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .preset-card {
+      background: var(--card);
+      border: 1px solid rgba(245, 185, 66, 0.28);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.86rem;
+    }
+
+    .preset-card input { width: 18px; height: 18px; accent-color: var(--gold); }
+
+    .custom-form {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .custom-form input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #0b0b0f;
+      border: 1px solid rgba(245, 185, 66, 0.3);
+      color: #fff;
+      font-size: 0.88rem;
+      user-select: text;
+    }
+
+    .small-btn {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--gold);
+      background: linear-gradient(135deg, #b81d1d, #7a1010);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .note-hint { font-size: 0.78rem; color: var(--muted); line-height: 1.45; }
+
+    /* VR LIVE VIEW */
+    #vr-screen {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      display: none;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    #vr-screen.active { display: block; }
+
+    #camera-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #camera-video.mirror { transform: scaleX(-1); }
+
+    /* Surface-Locked World Layer (Gyro + Optical Flow Patch Fusion) */
+    #gyro-world {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 18;
+      transform: translate3d(0, 0, 0);
+      will-change: transform;
+    }
+
+    #skeleton-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 26;
+    }
+
+    #air-cursor {
+      position: fixed;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2.5px solid var(--gold);
+      background: rgba(230, 46, 46, 0.25);
+      box-shadow: 0 0 16px rgba(245, 185, 66, 0.8);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 28;
+      display: none;
+      transition: transform 0.06s linear, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    #air-cursor.clicking {
+      transform: translate(-50%, -50%) scale(0.7);
+      background: rgba(46, 230, 107, 0.65);
+      border-color: var(--green);
+    }
+
+    /* Minimal Top HUD */
+    #hud-top {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 25;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: rgba(10, 10, 14, 0.65);
+      border: 1px solid rgba(245, 185, 66, 0.45);
+      backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
+      animation: pulse 1s infinite;
+    }
+
+    .pulse-dot.active { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .hud-actions { display: flex; gap: 8px; pointer-events: auto; }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(10, 10, 14, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .icon-btn.active { border-color: var(--gold); color: var(--gold); }
+
+    /* Transparent Selected Apps Tab (Centered independently of gyro transform) */
+    #selected-apps-tab {
+      position: fixed;
+      left: 4vw;
+      right: 4vw;
+      margin: 0 auto;
+      bottom: 26px;
+      width: 92vw;
+      max-width: 390px;
+      max-height: 56vh;
+      transform: none;
+      background: rgba(12, 12, 18, 0.34);
+      border: 1.5px solid rgba(245, 185, 66, 0.65);
+      border-radius: 20px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+      padding: 14px;
+      pointer-events: auto;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #selected-apps-tab.open { display: flex; }
+
+    .tab-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--gold);
+      text-shadow: 0 1px 6px rgba(0,0,0,0.9);
+    }
+
+    .tab-hint {
+      font-size: 0.72rem;
+      color: #f0f0f5;
+      text-shadow: 0 1px 6px rgba(0,0,0,0.95);
+    }
+
+    .tab-apps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    .app-tile {
+      position: relative;
+      background: rgba(20, 20, 28, 0.42);
+      border: 1.5px solid rgba(245, 185, 66, 0.45);
+      border-radius: 14px;
+      padding: 14px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-shadow: 0 1px 6px #000;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .app-tile.hover, .app-tile.selected {
+      border-color: var(--green);
+      background: rgba(23, 60, 38, 0.52);
+      transform: scale(1.06);
+      box-shadow: 0 0 18px rgba(46, 230, 107, 0.55);
+    }
+
+    .app-tile .pinch-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 4px;
+      width: 0%;
+      background: var(--green);
+    }
+
+    .app-tile span.emoji { font-size: 24px; }
+
+    /* Resizable & Surface-Anchored Open App / Game Window */
+    #browser-overlay {
+      position: fixed;
+      left: 16px;
+      top: 76px;
+      width: calc(100vw - 32px);
+      height: calc(100vh - 130px);
+      min-width: 220px;
+      min-height: 200px;
+      background: rgba(13, 13, 18, 0.88);
+      border: 2px solid var(--gold);
+      border-radius: 18px;
+      pointer-events: auto;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85);
+      transform: translate3d(0, 0, 0);
+      will-change: transform;
+    }
+
+    #browser-overlay.open { display: flex; }
+    #browser-overlay.anchored {
+      border-color: var(--green);
+      box-shadow: 0 0 22px rgba(46, 230, 107, 0.35);
+    }
+    #browser-overlay.dual-grab {
+      border-color: var(--green);
+      box-shadow: 0 0 28px rgba(46, 230, 107, 0.55);
+    }
+
+    .browser-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: rgba(22, 22, 31, 0.92);
+      border-bottom: 1px solid rgba(245, 185, 66, 0.35);
+      font-size: 0.8rem;
+    }
+
+    .browser-title {
+      flex: 1;
+      color: var(--gold);
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bar-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #232330;
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .bar-btn.air-hover {
+      background: rgba(46, 230, 107, 0.3);
+      border-color: var(--green);
+    }
+
+    .edge-handle {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 84px;
+      border-radius: 999px;
+      background: rgba(245, 185, 66, 0.38);
+      border: 1px solid var(--gold);
+      z-index: 22;
+      pointer-events: none;
+    }
+
+    .edge-handle.left { left: 3px; }
+    .edge-handle.right { right: 3px; }
+
+    #browser-frame {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #fff;
+      display: none;
+    }
+
+    #game-canvas {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: none;
+      background: #09090d;
+    }
+
+    #external-card {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+      background: radial-gradient(circle at center, #1b1212, #0b0b0f);
+    }
+
+    #external-card.show { display: flex; }
+
+    #toast {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 16, 20, 0.92);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 32;
+      white-space: nowrap;
+    }
+
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- HOME SCREEN -->
+  <div id="home-screen">
+    <div class="logo-ring">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 12a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v2a4 4 0 0 1-4 4h-2l-2-3h-4l-2 3H6a4 4 0 0 1-4-4v-2z"/>
+        <circle cx="8" cy="13" r="1.5"/>
+        <circle cx="16" cy="13" r="1.5"/>
+      </svg>
+    </div>
+    <h1>VR Hand OS</h1>
+    <p class="subtitle">Surface Patch Lock + Gyro • Touch Pinch • Built-in VR Games</p>
+
+    <div class="btn-stack">
+      <button class="btn btn-primary" onclick="startCamera('environment')">▶ Start VR</button>
+      <button class="btn btn-temp" onclick="startCamera('user')">⇄ Test Front Camera (Temp)</button>
+      <button class="btn btn-apps" onclick="openAppsModal()">＋ Add Apps</button>
+    </div>
+    <div class="error-msg" id="error-msg"></div>
+  </div>
+
+  <!-- ADD APPS MODAL -->
+  <div id="apps-modal">
+    <div class="modal-head">
+      <h2>Select / Add VR Apps & Games</h2>
+      <button class="close-modal" onclick="closeAppsModal()">Done</button>
+    </div>
+    <p class="note-hint">
+      • <b>Apps Tab:</b> Index + Middle touch hold (0.7s).<br />
+      • <b>Touch Pinch:</b> Index & Thumb actual touch (~0.18 scale).<br />
+      • <b>Surface Lock:</b> Tap ⚓ to capture room patch + gyro fusion; tap 🧭 to recenter.
+    </p>
+    <div class="preset-grid" id="preset-grid"></div>
+    <div class="custom-form">
+      <input id="custom-name" type="text" placeholder="App Name (e.g. CrazyGames)" />
+      <input id="custom-url" type="url" placeholder="URL (e.g. https://m.youtube.com)" />
+      <button class="small-btn" onclick="addCustomApp()">+ Add Custom App</button>
+    </div>
+  </div>
+
+  <!-- VR LIVE SCREEN -->
+  <div id="vr-screen">
+    <video id="camera-video" autoplay playsinline muted></video>
+    <canvas id="skeleton-canvas"></canvas>
+    <div id="air-cursor"></div>
+
+    <div id="hud-top">
+      <div class="hud-pill">
+        <span class="pulse-dot" id="status-dot"></span>
+        <span id="scan-status">LOADING AI...</span>
+      </div>
+      <div class="hud-actions">
+        <button class="icon-btn active" id="anchor-btn" title="Capture Surface Anchor" onclick="captureSurfaceAnchor()">⚓</button>
+        <button class="icon-btn active" id="gyro-btn" title="Recenter / Toggle Gyro Lock" onclick="toggleOrRecenterGyro()">🧭</button>
+        <button class="icon-btn" id="learn-btn" title="Learn Hand Gesture" onclick="toggleLearnMode()">🧠</button>
+        <button class="icon-btn" title="Home" onclick="stopCamera()">✕</button>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <!-- 60fps Surface-Locked Spatial Layer -->
+    <div id="gyro-world">
+      <!-- Transparent Selected Apps Tab -->
+      <div id="selected-apps-tab">
+        <div class="tab-top">
+          <span>⚡ Selected Apps</span>
+          <button class="bar-btn" data-action="close-tab" onclick="toggleAppsTab(false)">✕</button>
+        </div>
+        <div class="tab-hint">Index hover → Touch Index+Thumb & hold to open</div>
+        <div class="tab-apps-grid" id="tab-apps-grid"></div>
+      </div>
+
+      <!-- Resizable & Surface-Locked Open App / Game Window -->
+      <div id="browser-overlay">
+        <div class="edge-handle left"></div>
+        <div class="edge-handle right"></div>
+        <div class="browser-bar">
+          <span class="browser-title" id="browser-title">App</span>
+          <button class="bar-btn" id="browser-pin-btn" data-action="pin-surface" onclick="captureSurfaceAnchor()">⚓ Pin</button>
+          <button class="bar-btn" id="browser-ext-btn" data-action="open-ext">External</button>
+          <button class="bar-btn" data-action="close-app" onclick="closeBrowser()">✕</button>
+        </div>
+        <iframe id="browser-frame" referrerpolicy="no-referrer"></iframe>
+        <canvas id="game-canvas"></canvas>
+        <div id="external-card">
+          <div id="ext-emoji" style="font-size:44px">▶️</div>
+          <div id="ext-name" style="font-size:1.1rem;font-weight:800;color:var(--gold)">YouTube</div>
+          <p style="font-size:0.82rem;color:var(--muted);max-width:260px">
+            Is site ne embedded frame block kiya hua hai. External tab/app mein open karo.
+          </p>
+          <button class="small-btn" data-action="open-ext" onclick="openExternalNow()">Open Now</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_APPS = [
+      { id: 'game_reflex', name: 'Neon Reflex', emoji: '🎯', kind: 'game-reflex', selected: true },
+      { id: 'game_brick', name: 'VR Bricks', emoji: '🧱', kind: 'game-brick', selected: true },
+      { id: 'yt', name: 'YouTube', emoji: '▶️', url: 'https://m.youtube.com', kind: 'external', selected: true },
+      { id: 'web', name: 'Browser', emoji: '🌐', url: 'https://duckduckgo.com', kind: 'iframe', selected: true },
+      { id: 'wiki', name: 'Wikipedia', emoji: '📚', url: 'https://en.m.wikipedia.org', kind: 'iframe', selected: false }
+    ];
+
+    function safeLoad(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function safeSave(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+    }
+
+    let vrApps = safeLoad('vr_selected_apps_v2', DEFAULT_APPS);
+    let currentApp = null;
+
+    const homeScreen = document.getElementById('home-screen');
+    const vrScreen = document.getElementById('vr-screen');
+    const appsModal = document.getElementById('apps-modal');
+    const presetGrid = document.getElementById('preset-grid');
+    const gyroWorld = document.getElementById('gyro-world');
+    const gyroBtn = document.getElementById('gyro-btn');
+    const anchorBtn = document.getElementById('anchor-btn');
+    const selectedAppsTab = document.getElementById('selected-apps-tab');
+    const tabAppsGrid = document.getElementById('tab-apps-grid');
+    const browserOverlay = document.getElementById('browser-overlay');
+    const browserFrame = document.getElementById('browser-frame');
+    const gameCanvas = document.getElementById('game-canvas');
+    const gCtx = gameCanvas.getContext('2d');
+    const browserTitle = document.getElementById('browser-title');
+    const browserExtBtn = document.getElementById('browser-ext-btn');
+    const externalCard = document.getElementById('external-card');
+    const airCursor = document.getElementById('air-cursor');
+    const video = document.getElementById('camera-video');
+    const skelCanvas = document.getElementById('skeleton-canvas');
+    const sCtx = skelCanvas.getContext('2d');
+    const scanStatus = document.getElementById('scan-status');
+    const statusDot = document.getElementById('status-dot');
+    const toast = document.getElementById('toast');
+    const learnBtn = document.getElementById('learn-btn');
+    const errorMsg = document.getElementById('error-msg');
+
+    let stream = null;
+    let isRunning = false;
+    let isProcessing = false;
+    let lastAiSend = 0;
+    let isMirror = false;
+    let learnMode = false;
+    let handsModel = null;
+    let learnedPatterns = safeLoad('vr_hand_patterns', []);
+    let lastLearnTime = 0;
+
+    const smoothHands = [null, null];
+    const SMOOTH_ALPHA = 0.44;
+
+    // Touch-level pinch with hysteresis
+    const pinchState = [false, false];
+    const PINCH_ENTER = 0.18;
+    const PINCH_EXIT = 0.23;
+
+    let tabHoldStart = 0;
+    let tabCooldownUntil = 0;
+    let selectedTileId = null;
+    let tilePinchStart = 0;
+    let lastAirClickAt = 0;
+    let wasPinchingForClick = false;
+
+    // Dual-hand resize & shift state
+    let dualGrabActive = false;
+    let dualStartSpan = 0;
+    let dualStartCenterX = 0;
+    let dualStartRect = null;
+
+    // 60fps 2-Axis Gyro + Optical Flow Patch Surface Lock
+    let gyroEnabled = true;
+    let gyroListening = false;
+    let lastGamma = null;
+    let lastBeta = null;
+    let lastGyroEventTime = 0;
+    let gyroTargetX = 0;
+    let gyroTargetY = 0;
+    let gyroCurrentX = 0;
+    let gyroCurrentY = 0;
+    let gyroRaf = null;
+
+    // Optical flow patch tracker (lightweight 32x32 grayscale)
+    const patchCanvas = document.createElement('canvas');
+    patchCanvas.width = 64;
+    patchCanvas.height = 48;
+    const pCtx = patchCanvas.getContext('2d', { willReadFrequently: true });
+    let anchorPatch = null;
+    let surfaceLocked = false;
+    let flowShiftX = 0;
+    let flowShiftY = 0;
+    let webXrHitTestAvailable = false;
+
+    // Built-in game loop state
+    let gameRaf = null;
+    let activeGame = null;
+    let handNormX = 0.5;
+    let reflexTarget = { x: 0.5, y: 0.5, r: 28, score: 0 };
+    let brickState = null;
+
+    function clampGyroBounds() {
+      const maxX = Math.min(84, window.innerWidth * 0.16);
+      const maxY = Math.min(76, window.innerHeight * 0.13);
+      gyroTargetX = Math.max(-maxX, Math.min(maxX, gyroTargetX));
+      gyroTargetY = Math.max(-maxY, Math.min(maxY, gyroTargetY));
+      return { maxX, maxY };
+    }
+
+    function captureSurfaceAnchor() {
+      if (!isRunning || video.readyState < 2) {
+        showToast('Camera ready hone do');
+        return;
+      }
+      pCtx.drawImage(video, 0, 0, patchCanvas.width, patchCanvas.height);
+      const data = pCtx.getImageData(0, 0, patchCanvas.width, patchCanvas.height).data;
+      anchorPatch = new Uint8Array(patchCanvas.width * patchCanvas.height);
+      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+        anchorPatch[j] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
+      }
+      flowShiftX = 0;
+      flowShiftY = 0;
+      gyroTargetX = 0;
+      gyroTargetY = 0;
+      surfaceLocked = true;
+      browserOverlay.classList.add('anchored');
+      anchorBtn.classList.add('active');
+      showToast('Surface Patch Anchored');
+    }
+
+    function updateOpticalFlowShift() {
+      if (!surfaceLocked || !anchorPatch || video.readyState < 2) return;
+      pCtx.drawImage(video, 0, 0, patchCanvas.width, patchCanvas.height);
+      const data = pCtx.getImageData(0, 0, patchCanvas.width, patchCanvas.height).data;
+      const w = patchCanvas.width;
+      const h = patchCanvas.height;
+      const cur = new Uint8Array(w * h);
+      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+        cur[j] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
+      }
+
+      // Coarse block SAD search around [-6, +6] px
+      const range = 6;
+      let bestDx = 0;
+      let bestDy = 0;
+      let bestSad = Infinity;
+      for (let dy = -range; dy <= range; dy += 2) {
+        for (let dx = -range; dx <= range; dx += 2) {
+          let sad = 0;
+          let count = 0;
+          for (let y = 8; y < h - 8; y += 2) {
+            const sy = y + dy;
+            if (sy < 0 || sy >= h) continue;
+            for (let x = 10; x < w - 10; x += 2) {
+              const sx = x + dx;
+              if (sx < 0 || sx >= w) continue;
+              sad += Math.abs(cur[y * w + x] - anchorPatch[sy * w + sx]);
+              count++;
+            }
+          }
+          const avg = sad / Math.max(1, count);
+          if (avg < bestSad) {
+            bestSad = avg;
+            bestDx = dx;
+            bestDy = dy;
+          }
+        }
+      }
+
+      // If texture match is too weak (plain wall / fast turn), gently release patch lock
+      if (bestSad > 52) {
+        surfaceLocked = false;
+        browserOverlay.classList.remove('anchored');
+        flowShiftX *= 0.7;
+        flowShiftY *= 0.7;
+        return;
+      }
+
+      const scaleX = window.innerWidth / w;
+      const scaleY = window.innerHeight / h;
+      const targetFlowX = -bestDx * scaleX * (isMirror ? -1 : 1);
+      const targetFlowY = -bestDy * scaleY;
+      flowShiftX += (targetFlowX - flowShiftX) * 0.35;
+      flowShiftY += (targetFlowY - flowShiftY) * 0.35;
+    }
+
+    async function checkWebXrSupport() {
+      try {
+        if (navigator.xr && navigator.xr.isSessionSupported) {
+          webXrHitTestAvailable = await navigator.xr.isSessionSupported('immersive-ar');
+        }
+      } catch (_) {
+        webXrHitTestAvailable = false;
+      }
+    }
+
+    function handleDeviceOrientation(e) {
+      if (!gyroEnabled || !isRunning) return;
+      if (typeof e.gamma !== 'number' || typeof e.beta !== 'number') return;
+
+      const gamma = e.gamma;
+      const beta = e.beta;
+      lastGyroEventTime = performance.now();
+
+      if (lastGamma === null || lastBeta === null) {
+        lastGamma = gamma;
+        lastBeta = beta;
+        return;
+      }
+
+      let dGamma = gamma - lastGamma;
+      let dBeta = beta - lastBeta;
+      lastGamma = gamma;
+      lastBeta = beta;
+
+      if (Math.abs(dGamma) < 0.25) dGamma = 0;
+      if (Math.abs(dBeta) < 0.25) dBeta = 0;
+
+      gyroTargetX -= dGamma * 2.6;
+      gyroTargetY -= dBeta * 2.8;
+      clampGyroBounds();
+    }
+
+    function handleDeviceMotion(e) {
+      if (!gyroEnabled || !isRunning) return;
+      const rr = e.rotationRate;
+      if (!rr) return;
+      const pitchRate = typeof rr.beta === 'number' ? rr.beta : 0;
+      const yawRate = typeof rr.gamma === 'number' ? rr.gamma : 0;
+      if (Math.abs(pitchRate) > 8) gyroTargetY -= pitchRate * 0.06;
+      if (Math.abs(yawRate) > 8) gyroTargetX -= yawRate * 0.05;
+      clampGyroBounds();
+    }
+
+    async function enableGyroSensor() {
+      gyroEnabled = true;
+      lastGamma = null;
+      lastBeta = null;
+      gyroTargetX = 0;
+      gyroTargetY = 0;
+      gyroBtn.classList.add('active');
+
+      if (!gyroListening && typeof DeviceOrientationEvent !== 'undefined') {
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res !== 'granted') return;
+          } catch (_) { return; }
+        }
+        window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
+        window.addEventListener('devicemotion', handleDeviceMotion, { passive: true });
+        gyroListening = true;
+      }
+      if (!gyroRaf) startGyroLoop();
+    }
+
+    function startGyroLoop() {
+      let frameCount = 0;
+      const tick = () => {
+        if (!isRunning) {
+          gyroRaf = null;
+          return;
+        }
+        if ((frameCount++ % 3) === 0) {
+          updateOpticalFlowShift();
+        }
+        const idleMs = performance.now() - lastGyroEventTime;
+        if (idleMs > 160) {
+          gyroTargetX *= 0.94;
+          gyroTargetY *= 0.94;
+        }
+        const { maxX, maxY } = clampGyroBounds();
+        gyroCurrentX += (gyroTargetX - gyroCurrentX) * 0.24;
+        gyroCurrentY += (gyroTargetY - gyroCurrentY) * 0.24;
+
+        const fusedX = Math.max(-maxX * 1.35, Math.min(maxX * 1.35, gyroCurrentX + flowShiftX * 0.55));
+        const fusedY = Math.max(-maxY * 1.35, Math.min(maxY * 1.35, gyroCurrentY + flowShiftY * 0.55));
+
+        gyroWorld.style.transform = `translate3d(${fusedX.toFixed(1)}px, ${fusedY.toFixed(1)}px, 0)`;
+        gyroRaf = requestAnimationFrame(tick);
+      };
+      gyroRaf = requestAnimationFrame(tick);
+    }
+
+    function toggleOrRecenterGyro() {
+      if (!gyroEnabled) {
+        enableGyroSensor();
+        showToast('Gyro Lock ON');
+        return;
+      }
+      lastGamma = null;
+      lastBeta = null;
+      gyroTargetX = 0;
+      gyroTargetY = 0;
+      gyroCurrentX = 0;
+      gyroCurrentY = 0;
+      flowShiftX = 0;
+      flowShiftY = 0;
+      browserOverlay.style.left = '16px';
+      browserOverlay.style.width = `${Math.max(220, window.innerWidth - 32)}px`;
+      captureSurfaceAnchor();
+      showToast('Gyro + Anchor Recentered');
+    }
+
+    function saveApps() {
+      safeSave('vr_selected_apps_v2', vrApps);
+      renderTabApps();
+    }
+
+    function openAppsModal() {
+      presetGrid.innerHTML = '';
+      vrApps.forEach((app, idx) => {
+        const card = document.createElement('label');
+        card.className = 'preset-card';
+        card.innerHTML = `
+          <span>${app.emoji || '📱'} ${app.name}</span>
+          <input type="checkbox" ${app.selected ? 'checked' : ''} />
+        `;
+        card.querySelector('input').addEventListener('change', (e) => {
+          vrApps[idx].selected = e.target.checked;
+          saveApps();
+        });
+        presetGrid.appendChild(card);
+      });
+      appsModal.classList.add('active');
+    }
+
+    function closeAppsModal() { appsModal.classList.remove('active'); }
+
+    function addCustomApp() {
+      const name = document.getElementById('custom-name').value.trim();
+      const url = document.getElementById('custom-url').value.trim();
+      if (!name || !url) return showToast('Enter name & URL');
+      const isYt = /youtube\.com|youtu\.be/i.test(url);
+      vrApps.push({ id: 'c_' + Date.now(), name, emoji: isYt ? '▶️' : '🚀', url, kind: isYt ? 'external' : 'iframe', selected: true });
+      saveApps();
+      document.getElementById('custom-name').value = '';
+      document.getElementById('custom-url').value = '';
+      openAppsModal();
+      showToast(`Added ${name}`);
+    }
+
+    function renderTabApps() {
+      const activeApps = vrApps.filter(a => a.selected);
+      tabAppsGrid.innerHTML = '';
+      if (!activeApps.length) {
+        tabAppsGrid.innerHTML = '<div style="grid-column:1/-1;font-size:0.8rem;color:#fff">No apps selected.</div>';
+        return;
+      }
+      activeApps.forEach(app => {
+        const tile = document.createElement('div');
+        tile.className = 'app-tile';
+        tile.dataset.appId = app.id;
+        tile.innerHTML = `<span class="emoji">${app.emoji || '📱'}</span><span>${app.name}</span><div class="pinch-bar"></div>`;
+        tile.onclick = () => launchApp(app);
+        tabAppsGrid.appendChild(tile);
+      });
+    }
+    renderTabApps();
+
+    function toggleAppsTab(forceState) {
+      const next = typeof forceState === 'boolean' ? forceState : !selectedAppsTab.classList.contains('open');
+      selectedAppsTab.classList.toggle('open', next);
+      selectedTileId = null;
+      tilePinchStart = 0;
+      document.querySelectorAll('.app-tile').forEach(t => {
+        t.classList.remove('hover', 'selected');
+        t.querySelector('.pinch-bar').style.width = '0%';
+      });
+    }
+
+    function stopGameLoop() {
+      cancelAnimationFrame(gameRaf);
+      gameRaf = null;
+      activeGame = null;
+    }
+
+    function launchApp(app) {
+      stopGameLoop();
+      currentApp = app;
+      browserTitle.textContent = `${app.emoji || '📱'} ${app.name}`;
+      browserOverlay.classList.add('open');
+      toggleAppsTab(false);
+
+      browserFrame.style.display = 'none';
+      gameCanvas.style.display = 'none';
+      externalCard.classList.remove('show');
+      browserExtBtn.style.display = app.url ? 'inline-block' : 'none';
+
+      if (app.kind === 'game-reflex') {
+        gameCanvas.style.display = 'block';
+        startReflexGame();
+      } else if (app.kind === 'game-brick') {
+        gameCanvas.style.display = 'block';
+        startBrickGame();
+      } else if (app.kind === 'external' || !app.url) {
+        externalCard.classList.add('show');
+        document.getElementById('ext-emoji').textContent = app.emoji || '▶️';
+        document.getElementById('ext-name').textContent = app.name;
+      } else {
+        browserFrame.style.display = 'block';
+        browserFrame.src = app.url;
+      }
+      setTimeout(captureSurfaceAnchor, 180);
+      showToast(`Opened ${app.name}`);
+    }
+
+    function openExternalNow() {
+      if (currentApp && currentApp.url) {
+        window.open(currentApp.url, '_blank', 'noopener,noreferrer');
+      }
+    }
+
+    document.getElementById('browser-ext-btn').onclick = openExternalNow;
+
+    function closeBrowser() {
+      stopGameLoop();
+      browserFrame.src = 'about:blank';
+      browserFrame.style.display = 'none';
+      gameCanvas.style.display = 'none';
+      externalCard.classList.remove('show');
+      browserOverlay.classList.remove('open', 'anchored');
+      surfaceLocked = false;
+      anchorPatch = null;
+      currentApp = null;
+    }
+
+    function syncGameCanvasSize() {
+      const r = gameCanvas.getBoundingClientRect();
+      gameCanvas.width = Math.max(200, Math.floor(r.width));
+      gameCanvas.height = Math.max(160, Math.floor(r.height));
+    }
+
+    function startReflexGame() {
+      activeGame = 'reflex';
+      reflexTarget = { x: 0.5, y: 0.5, r: 28, score: 0 };
+      const loop = () => {
+        if (activeGame !== 'reflex') return;
+        syncGameCanvasSize();
+        const w = gameCanvas.width, h = gameCanvas.height;
+        gCtx.clearRect(0, 0, w, h);
+
+        const tx = reflexTarget.x * w;
+        const ty = reflexTarget.y * h;
+        gCtx.beginPath();
+        gCtx.arc(tx, ty, reflexTarget.r, 0, Math.PI * 2);
+        gCtx.fillStyle = 'rgba(230, 46, 46, 0.35)';
+        gCtx.fill();
+        gCtx.lineWidth = 3;
+        gCtx.strokeStyle = '#f5b942';
+        gCtx.stroke();
+
+        gCtx.fillStyle = '#fff';
+        gCtx.font = '700 14px system-ui';
+        gCtx.fillText(`Score: ${reflexTarget.score} (Touch Pinch/Tap)`, 14, 26);
+        gameRaf = requestAnimationFrame(loop);
+      };
+      gameRaf = requestAnimationFrame(loop);
+    }
+
+    function startBrickGame() {
+      activeGame = 'brick';
+      syncGameCanvasSize();
+      const cols = 6, rows = 3;
+      const bricks = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) bricks.push({ c, r, alive: true });
+      }
+      brickState = {
+        paddleX: 0.5,
+        bx: gameCanvas.width / 2,
+        by: gameCanvas.height * 0.65,
+        vx: 3.1,
+        vy: -3.1,
+        score: 0,
+        bricks
+      };
+
+      const loop = () => {
+        if (activeGame !== 'brick' || !brickState) return;
+        syncGameCanvasSize();
+        const w = gameCanvas.width, h = gameCanvas.height;
+        gCtx.clearRect(0, 0, w, h);
+
+        const padW = Math.max(70, w * 0.24);
+        brickState.paddleX += (handNormX - brickState.paddleX) * 0.22;
+        const px = Math.max(padW / 2, Math.min(w - padW / 2, brickState.paddleX * w));
+        const py = h - 24;
+
+        const bw = (w - 40) / cols;
+        for (const b of brickState.bricks) {
+          if (!b.alive) continue;
+          const x = 20 + b.c * bw + 3;
+          const y = 38 + b.r * 20;
+          gCtx.fillStyle = b.r === 0 ? '#e62e2e' : (b.r === 1 ? '#f5b942' : '#2ee66b');
+          gCtx.fillRect(x, y, bw - 6, 14);
+
+          if (brickState.bx > x && brickState.bx < x + bw - 6 && brickState.by > y && brickState.by < y + 14) {
+            b.alive = false;
+            brickState.vy *= -1;
+            brickState.score += 10;
+          }
+        }
+
+        if (brickState.bricks.every(b => !b.alive)) {
+          brickState.bricks.forEach(b => (b.alive = true));
+        }
+
+        brickState.bx += brickState.vx;
+        brickState.by += brickState.vy;
+        if (brickState.bx < 8 || brickState.bx > w - 8) brickState.vx *= -1;
+        if (brickState.by < 8) brickState.vy *= -1;
+        if (brickState.by > py - 8 && brickState.by < py + 10 && Math.abs(brickState.bx - px) < padW / 2) {
+          brickState.vy = -Math.abs(brickState.vy);
+        }
+        if (brickState.by > h + 10) {
+          brickState.bx = w / 2;
+          brickState.by = h * 0.55;
+          brickState.vy = -3.1;
+        }
+
+        gCtx.fillStyle = '#f5b942';
+        gCtx.fillRect(px - padW / 2, py, padW, 10);
+
+        gCtx.beginPath();
+        gCtx.arc(brickState.bx, brickState.by, 7, 0, Math.PI * 2);
+        gCtx.fillStyle = '#fff';
+        gCtx.fill();
+
+        gCtx.fillStyle = '#f5b942';
+        gCtx.font = '700 13px system-ui';
+        gCtx.fillText(`Bricks Score: ${brickState.score}`, 14, 22);
+        gameRaf = requestAnimationFrame(loop);
+      };
+      gameRaf = requestAnimationFrame(loop);
+    }
+
+    gameCanvas.addEventListener('pointerdown', (e) => {
+      if (activeGame !== 'reflex') return;
+      const r = gameCanvas.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width;
+      const y = (e.clientY - r.top) / r.height;
+      if (Math.hypot(x - reflexTarget.x, y - reflexTarget.y) < 0.14) {
+        reflexTarget.score += 1;
+        reflexTarget.x = 0.18 + Math.random() * 0.64;
+        reflexTarget.y = 0.22 + Math.random() * 0.58;
+      }
+    });
+
+    function resizeCanvas() {
+      skelCanvas.width = window.innerWidth;
+      skelCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.remove('show'), 1800);
+    }
+
+    function initHandAI() {
+      if (handsModel) return;
+      handsModel = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+      handsModel.setOptions({
+        maxNumHands: 2,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.45,
+        minTrackingConfidence: 0.45
+      });
+      handsModel.onResults(onHandResults);
+    }
+
+    async function startCamera(facingMode) {
+      errorMsg.textContent = '';
+      if (isRunning) stopCamera();
+      try {
+        initHandAI();
+        checkWebXrSupport();
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facingMode }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        isMirror = (facingMode === 'user');
+        video.classList.toggle('mirror', isMirror);
+
+        homeScreen.style.display = 'none';
+        vrScreen.classList.add('active');
+        resizeCanvas();
+
+        isRunning = true;
+        scanStatus.textContent = webXrHitTestAvailable ? 'XR+FLOW+GYRO' : 'FLOW+GYRO AI';
+        statusDot.classList.remove('active');
+        await enableGyroSensor();
+        await video.play();
+        processVideoLoop();
+      } catch (_) {
+        errorMsg.textContent = 'Camera blocked or unavailable. Use HTTPS/localhost or allow permission.';
+      }
+    }
+
+    function stopCamera() {
+      isRunning = false;
+      cancelAnimationFrame(gyroRaf);
+      gyroRaf = null;
+      gyroWorld.style.transform = 'translate3d(0, 0, 0)';
+      closeBrowser();
+      toggleAppsTab(false);
+      airCursor.style.display = 'none';
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+      smoothHands[0] = null;
+      smoothHands[1] = null;
+      pinchState[0] = false;
+      pinchState[1] = false;
+      sCtx.clearRect(0, 0, skelCanvas.width, skelCanvas.height);
+      vrScreen.classList.remove('active');
+      homeScreen.style.display = 'flex';
+    }
+
+    function toggleLearnMode() {
+      learnMode = !learnMode;
+      learnBtn.classList.toggle('active', learnMode);
+      showToast(learnMode ? 'Learning mode ON' : 'Learning mode OFF');
+    }
+
+    async function processVideoLoop(now = 0) {
+      if (!isRunning) return;
+      if (video.readyState >= 2 && !isProcessing && now - lastAiSend > 55) {
+        isProcessing = true;
+        lastAiSend = now;
+        try { await handsModel.send({ image: video }); } catch (_) {}
+        isProcessing = false;
+      }
+      requestAnimationFrame(processVideoLoop);
+    }
+
+    function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+    function smoothLandmarks(hIdx, rawLm) {
+      if (!smoothHands[hIdx]) {
+        smoothHands[hIdx] = rawLm.map(p => ({ x: p.x, y: p.y, z: p.z }));
+        return smoothHands[hIdx];
+      }
+      for (let i = 0; i < rawLm.length; i++) {
+        smoothHands[hIdx][i].x += (rawLm[i].x - smoothHands[hIdx][i].x) * SMOOTH_ALPHA;
+        smoothHands[hIdx][i].y += (rawLm[i].y - smoothHands[hIdx][i].y) * SMOOTH_ALPHA;
+        smoothHands[hIdx][i].z += (rawLm[i].z - smoothHands[hIdx][i].z) * SMOOTH_ALPHA;
+      }
+      return smoothHands[hIdx];
+    }
+
+    function toScreen(lm) {
+      const vw = video.videoWidth || 640;
+      const vh = video.videoHeight || 480;
+      const sw = skelCanvas.width;
+      const sh = skelCanvas.height;
+      const scale = Math.max(sw / vw, sh / vh);
+      const dispW = vw * scale;
+      const dispH = vh * scale;
+      const offsetX = (sw - dispW) / 2;
+      const offsetY = (sh - dispH) / 2;
+      const nx = isMirror ? (1 - lm.x) : lm.x;
+      return { x: offsetX + nx * dispW, y: offsetY + lm.y * dispH };
+    }
+
+    function isFingerExtended(lm, tipIdx, midIdx, palmRaw) {
+      return dist(lm[tipIdx], palmRaw) > dist(lm[midIdx], palmRaw) * 1.08;
+    }
+
+    function drawProgressRing(x, y, radius, pct, color) {
+      sCtx.beginPath();
+      sCtx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, pct));
+      sCtx.strokeStyle = color;
+      sCtx.lineWidth = 4;
+      sCtx.stroke();
+    }
+
+    function onHandResults(results) {
+      sCtx.clearRect(0, 0, skelCanvas.width, skelCanvas.height);
+      if (appsModal.classList.contains('active')) return;
+
+      const rawHands = results.multiHandLandmarks || [];
+      if (rawHands.length === 0) {
+        statusDot.classList.remove('active');
+        scanStatus.textContent = 'NO HAND';
+        airCursor.style.display = 'none';
+        smoothHands[0] = null;
+        smoothHands[1] = null;
+        pinchState[0] = false;
+        pinchState[1] = false;
+        dualGrabActive = false;
+        browserOverlay.classList.remove('dual-grab');
+        tabHoldStart = 0;
+        tilePinchStart = 0;
+        return;
+      }
+
+      statusDot.classList.add('active');
+      const fingerPairs = [
+        { mid: 3, tip: 4 },
+        { mid: 6, tip: 8 },
+        { mid: 10, tip: 12 },
+        { mid: 14, tip: 16 },
+        { mid: 18, tip: 20 }
+      ];
+
+      const handInfo = [];
+      let indexMiddleGesture = false;
+
+      rawHands.slice(0, 2).forEach((rawLm, hIdx) => {
+        const lm = smoothLandmarks(hIdx, rawLm);
+        const palmRaw = { x: (lm[0].x + lm[9].x) / 2, y: (lm[0].y + lm[9].y) / 2 };
+        const palm = toScreen(palmRaw);
+        const handScale = Math.max(0.05, dist(lm[0], lm[9]));
+
+        const indexUp = isFingerExtended(lm, 8, 6, palmRaw);
+        const middleUp = isFingerExtended(lm, 12, 10, palmRaw);
+        if (indexUp && middleUp && dist(lm[8], lm[12]) / handScale < 0.34) {
+          indexMiddleGesture = true;
+        }
+
+        const pinchRatio = dist(lm[8], lm[4]) / handScale;
+        if (!pinchState[hIdx] && pinchRatio < PINCH_ENTER) pinchState[hIdx] = true;
+        else if (pinchState[hIdx] && pinchRatio > PINCH_EXIT) pinchState[hIdx] = false;
+        const isPinching = pinchState[hIdx];
+
+        const idxPt = toScreen(lm[8]);
+        const thmPt = toScreen(lm[4]);
+        const pinchPt = { x: (idxPt.x + thmPt.x) / 2, y: (idxPt.y + thmPt.y) / 2 };
+
+        handInfo.push({ lm, palm, idxPt, pinchPt, isPinching });
+
+        sCtx.lineCap = 'round';
+        for (const f of fingerPairs) {
+          const midPt = toScreen(lm[f.mid]);
+          const tipPt = toScreen(lm[f.tip]);
+          sCtx.beginPath();
+          sCtx.moveTo(palm.x, palm.y);
+          sCtx.lineTo(midPt.x, midPt.y);
+          sCtx.strokeStyle = isPinching ? 'rgba(46,230,107,0.85)' : 'rgba(245,185,66,0.82)';
+          sCtx.lineWidth = 2.4;
+          sCtx.stroke();
+
+          sCtx.beginPath();
+          sCtx.moveTo(midPt.x, midPt.y);
+          sCtx.lineTo(tipPt.x, tipPt.y);
+          sCtx.strokeStyle = isPinching ? '#2ee66b' : 'rgba(230,46,46,0.9)';
+          sCtx.lineWidth = 2.2;
+          sCtx.stroke();
+        }
+
+        for (const f of fingerPairs) {
+          const midPt = toScreen(lm[f.mid]);
+          const tipPt = toScreen(lm[f.tip]);
+          sCtx.beginPath();
+          sCtx.arc(midPt.x, midPt.y, 4.5, 0, Math.PI * 2);
+          sCtx.fillStyle = '#f5b942';
+          sCtx.fill();
+
+          sCtx.beginPath();
+          sCtx.arc(tipPt.x, tipPt.y, 5.2, 0, Math.PI * 2);
+          sCtx.fillStyle = (isPinching && (f.tip === 4 || f.tip === 8)) ? '#2ee66b' : '#e62e2e';
+          sCtx.fill();
+        }
+
+        sCtx.beginPath();
+        sCtx.arc(palm.x, palm.y, 9, 0, Math.PI * 2);
+        sCtx.fillStyle = isPinching ? 'rgba(46,230,107,0.3)' : 'rgba(245,185,66,0.28)';
+        sCtx.fill();
+        sCtx.strokeStyle = isPinching ? '#2ee66b' : '#f5b942';
+        sCtx.lineWidth = 2;
+        sCtx.stroke();
+      });
+
+      const now = Date.now();
+      const tabOpen = selectedAppsTab.classList.contains('open');
+      const appOpen = browserOverlay.classList.contains('open');
+      const primary = handInfo[0];
+      handNormX = isMirror ? (1 - primary.lm[9].x) : primary.lm[9].x;
+
+      if (indexMiddleGesture && now > tabCooldownUntil) {
+        if (!tabHoldStart) tabHoldStart = now;
+        const held = now - tabHoldStart;
+        const midPt = toScreen(primary.lm[12]);
+        drawProgressRing((primary.idxPt.x + midPt.x) / 2, (primary.idxPt.y + midPt.y) / 2, 24, held / 700, '#f5b942');
+        if (held >= 700) {
+          toggleAppsTab();
+          tabHoldStart = 0;
+          tabCooldownUntil = now + 1200;
+        }
+      } else {
+        tabHoldStart = 0;
+      }
+
+      if (appOpen && handInfo.length === 2 && handInfo[0].isPinching && handInfo[1].isPinching) {
+        const rect = browserOverlay.getBoundingClientRect();
+        const p1 = handInfo[0].pinchPt;
+        const p2 = handInfo[1].pinchPt;
+        const nearLeft = Math.abs(p1.x - rect.left) < 80 || Math.abs(p2.x - rect.left) < 80;
+        const nearRight = Math.abs(p1.x - rect.right) < 80 || Math.abs(p2.x - rect.right) < 80;
+
+        if (!dualGrabActive && (nearLeft || nearRight)) {
+          dualGrabActive = true;
+          dualStartSpan = Math.max(80, Math.abs(p2.x - p1.x));
+          dualStartCenterX = (p1.x + p2.x) / 2;
+          dualStartRect = { left: rect.left - gyroCurrentX, width: rect.width };
+          browserOverlay.classList.add('dual-grab');
+        }
+
+        if (dualGrabActive) {
+          const curSpan = Math.max(80, Math.abs(p2.x - p1.x));
+          const curCenterX = (p1.x + p2.x) / 2;
+          const newWidth = Math.max(220, Math.min(window.innerWidth - 16, dualStartRect.width * (curSpan / dualStartSpan)));
+          const shiftX = curCenterX - dualStartCenterX;
+          const newLeft = Math.max(8, Math.min(window.innerWidth - newWidth - 8, dualStartRect.left + shiftX));
+
+          browserOverlay.style.width = `${newWidth}px`;
+          browserOverlay.style.left = `${newLeft}px`;
+          airCursor.style.display = 'none';
+          scanStatus.textContent = '2-HAND RESIZE';
+          return;
+        }
+      } else {
+        dualGrabActive = false;
+        browserOverlay.classList.remove('dual-grab');
+      }
+
+      const pt = primary.idxPt;
+      const overTab = tabOpen && isPointInside(pt, selectedAppsTab.getBoundingClientRect());
+      const overApp = appOpen && isPointInside(pt, browserOverlay.getBoundingClientRect());
+
+      if (overTab || overApp) {
+        airCursor.style.display = 'block';
+        airCursor.style.left = `${pt.x}px`;
+        airCursor.style.top = `${pt.y}px`;
+        airCursor.classList.toggle('clicking', primary.isPinching);
+
+        if (overTab) {
+          handleAppsTabInteraction(pt, primary.isPinching ? primary.pinchPt : null, now);
+        } else if (overApp) {
+          handleOpenAppAirClick(pt, primary.isPinching, now);
+        }
+      } else {
+        airCursor.style.display = 'none';
+        clearTileHover();
+      }
+
+      const lockTag = surfaceLocked ? 'ANCHORED' : 'GYRO';
+      scanStatus.textContent = handInfo.length === 2 ? `2 HANDS • ${lockTag}` : (primary.isPinching ? 'TOUCH PINCH' : lockTag);
+
+      if (learnMode && now - lastLearnTime > 1000) {
+        lastLearnTime = now;
+        learnedPatterns.push({ hands: handInfo.length, pinching: primary.isPinching, surfaceLocked, t: now });
+        if (learnedPatterns.length > 50) learnedPatterns.shift();
+        safeSave('vr_hand_patterns', learnedPatterns);
+      }
+    }
+
+    function isPointInside(pt, rect) {
+      return pt.x >= rect.left && pt.x <= rect.right && pt.y >= rect.top && pt.y <= rect.bottom;
+    }
+
+    function clearTileHover() {
+      selectedTileId = null;
+      tilePinchStart = 0;
+      document.querySelectorAll('.app-tile').forEach(t => {
+        t.classList.remove('hover', 'selected');
+        t.querySelector('.pinch-bar').style.width = '0%';
+      });
+    }
+
+    function handleAppsTabInteraction(cursorPt, pinchPt, now) {
+      const tiles = Array.from(document.querySelectorAll('.app-tile'));
+      let hitTile = null;
+
+      for (const tile of tiles) {
+        const r = tile.getBoundingClientRect();
+        const bar = tile.querySelector('.pinch-bar');
+        const inside = isPointInside(cursorPt, r);
+        tile.classList.toggle('hover', inside);
+        tile.classList.toggle('selected', inside);
+        if (inside) hitTile = tile;
+        else bar.style.width = '0%';
+      }
+
+      const closeBtn = selectedAppsTab.querySelector('[data-action="close-tab"]');
+      if (closeBtn && isPointInside(cursorPt, closeBtn.getBoundingClientRect())) {
+        closeBtn.classList.add('air-hover');
+        if (pinchPt && now - lastAirClickAt > 700) {
+          lastAirClickAt = now;
+          toggleAppsTab(false);
+        }
+      } else if (closeBtn) {
+        closeBtn.classList.remove('air-hover');
+      }
+
+      if (hitTile && pinchPt) {
+        const id = hitTile.dataset.appId;
+        if (selectedTileId !== id) {
+          selectedTileId = id;
+          tilePinchStart = now;
+        }
+        const pct = Math.min(1, (now - tilePinchStart) / 650);
+        hitTile.querySelector('.pinch-bar').style.width = `${pct * 100}%`;
+        drawProgressRing(pinchPt.x, pinchPt.y, 20, pct, '#2ee66b');
+        if (pct >= 1) {
+          const appObj = vrApps.find(a => a.id === id);
+          if (appObj) launchApp(appObj);
+          clearTileHover();
+        }
+      } else {
+        selectedTileId = null;
+        tilePinchStart = 0;
+      }
+    }
+
+    function handleOpenAppAirClick(pt, isPinching, now) {
+      if (activeGame === 'reflex') {
+        const r = gameCanvas.getBoundingClientRect();
+        const nx = (pt.x - r.left) / r.width;
+        const ny = (pt.y - r.top) / r.height;
+        if (isPinching && Math.hypot(nx - reflexTarget.x, ny - reflexTarget.y) < 0.14 && now - lastAirClickAt > 350) {
+          lastAirClickAt = now;
+          reflexTarget.score += 1;
+          reflexTarget.x = 0.18 + Math.random() * 0.64;
+          reflexTarget.y = 0.22 + Math.random() * 0.58;
+        }
+      }
+
+      const targets = Array.from(browserOverlay.querySelectorAll('.bar-btn, .small-btn'));
+      let hit = null;
+      for (const el of targets) {
+        if (el.offsetParent === null) continue;
+        const r = el.getBoundingClientRect();
+        const inside = isPointInside(pt, r);
+        el.classList.toggle('air-hover', inside);
+        if (inside) hit = el;
+      }
+
+      if (hit && isPinching && !wasPinchingForClick && now - lastAirClickAt > 500) {
+        lastAirClickAt = now;
+        hit.click();
+      }
+      wasPinchingForClick = isPinching;
+    }
+  </script>
+</body>
+</html>
